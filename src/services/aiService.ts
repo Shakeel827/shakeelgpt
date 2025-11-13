@@ -1,6 +1,6 @@
 // src/services/aiService.ts
 export interface AIMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: "system" | "user" | "assistant";
   content: string;
   image?: string;
 }
@@ -19,40 +19,44 @@ export interface AIStreamChunk {
   model?: string;
 }
 
-// Quantum Response Cache (same logic)
+/* ============================================================
+   🧠 Quantum Response Cache
+   ============================================================ */
 class QuantumResponseCache {
-  private cache: Map<string, { response: AIResponse; timestamp: number; ttl: number; quality: number }>;
-  private hitCount: Map<string, number>;
-  private maxSize: number;
+  private cache = new Map<
+    string,
+    { response: AIResponse; timestamp: number; ttl: number; quality: number }
+  >();
+  private hitCount = new Map<string, number>();
 
-  constructor(maxSize: number = 2000) {
-    this.cache = new Map();
-    this.hitCount = new Map();
-    this.maxSize = maxSize;
-  }
+  constructor(private maxSize = 2000) {}
 
   get(key: string): AIResponse | null {
     const item = this.cache.get(key);
     if (!item) return null;
+
     const adaptiveTtl = item.ttl * (1 + item.quality * 0.5);
     if (Date.now() > item.timestamp + adaptiveTtl) {
       this.cache.delete(key);
       this.hitCount.delete(key);
       return null;
     }
+
     const hits = (this.hitCount.get(key) || 0) + (1 + item.quality);
     this.hitCount.set(key, hits);
     return item.response;
   }
 
-  set(key: string, response: AIResponse, baseTtl: number = 30 * 60 * 1000): void {
+  set(key: string, response: AIResponse, baseTtl = 30 * 60 * 1000): void {
     const quality = this.calculateQuality(response);
     let ttl = baseTtl;
-    const content = response.content;
-    if (content.length > 500) ttl *= 2;
-    if (content.includes('```')) ttl *= 3;
+
+    if (response.content.length > 500) ttl *= 2;
+    if (response.content.includes("```")) ttl *= 3;
     if (quality > 0.8) ttl *= 2;
+
     if (this.cache.size >= this.maxSize) this.evictLowQuality();
+
     this.cache.set(key, { response, timestamp: Date.now(), ttl, quality });
     if (!this.hitCount.has(key)) this.hitCount.set(key, 0);
   }
@@ -60,20 +64,23 @@ class QuantumResponseCache {
   private calculateQuality(response: AIResponse): number {
     let q = 0.5;
     if (response.content.length > 200) q += 0.2;
-    if (response.content.includes('```')) q += 0.3;
-    if (response.content.includes('\n- ') || response.content.includes('\n• ')) q += 0.1;
+    if (response.content.includes("```")) q += 0.3;
+    if (response.content.includes("\n- ") || response.content.includes("\n• "))
+      q += 0.1;
     return Math.min(q, 1.0);
   }
 
   private evictLowQuality(): void {
     let lowKey: string | null = null;
     let low = Infinity;
+
     for (const [key, item] of this.cache.entries()) {
       if (item.quality < low) {
         low = item.quality;
         lowKey = key;
       }
     }
+
     if (lowKey) {
       this.cache.delete(lowKey);
       this.hitCount.delete(lowKey);
@@ -88,33 +95,60 @@ class QuantumResponseCache {
 
 const quantumCache = new QuantumResponseCache(2000);
 
+/* ============================================================
+   💬 Instant (pre-cached) Responses
+   ============================================================ */
 const instantResponses: { pattern: RegExp; response: string }[] = [
-  { pattern: /^(hello|hi|hey|greetings|good morning|good afternoon|good evening)/i, response: "⚡ Hello! I'm PandaNexus AI, the world's fastest AI assistant created by Shakeel. How can I help you today?" },
-  { pattern: /^(thanks|thank you|appreciate it|cheers)/i, response: "🎉 You're welcome! Ready for your next world-changing request?" },
-  { pattern: /^(how are you|how's it going|how do you do)/i, response: "🚀 I'm operating at quantum speed and ready to amaze you! What shall we create today?" },
-  { pattern: /^(what can you do|what are your capabilities|help)/i, response: "🌟 I'm PandaNexus - I can:\n• ⚡ Answer any question instantly\n• 💻 Generate world-class code\n• 🎨 Create stunning AI images\n• 🚀 Deploy apps to Vercel\n• 🧠 Solve complex problems\n\nWhat incredible project shall we build?" },
-  { pattern: /^(who are you|what are you|introduce yourself)/i, response: "🐼 I'm PandaNexus, the world's most advanced AI assistant created by the genius Shakeel! I combine lightning speed with revolutionary intelligence. Ready to shock the world together?" },
-  { pattern: /^(bye|goodbye|see you|farewell)/i, response: "👋 Goodbye! Come back anytime for more AI magic!" },
+  {
+    pattern: /^(hello|hi|hey|greetings|good (morning|afternoon|evening))/i,
+    response:
+      "⚡ Hello! I'm PandaNexus AI, the world's fastest AI assistant created by Shakeel. How can I help you today?",
+  },
+  {
+    pattern: /^(thanks|thank you|appreciate it|cheers)/i,
+    response: "🎉 You're welcome! Ready for your next world-changing request?",
+  },
+  {
+    pattern: /^(how are you|how's it going|how do you do)/i,
+    response:
+      "🚀 I'm operating at quantum speed and ready to amaze you! What shall we create today?",
+  },
+  {
+    pattern: /^(what can you do|help|capabilities)/i,
+    response:
+      "🌟 I'm PandaNexus - I can:\n• ⚡ Answer any question instantly\n• 💻 Generate code\n• 🎨 Create AI images\n• 🚀 Deploy apps\n• 🧠 Solve problems\n\nWhat incredible project shall we build?",
+  },
+  {
+    pattern: /^(who are you|what are you|introduce yourself)/i,
+    response:
+      "🐼 I'm PandaNexus, the world's most advanced AI assistant created by the genius Shakeel! Let's shock the world together!",
+  },
+  {
+    pattern: /^(bye|goodbye|see you|farewell)/i,
+    response: "👋 Goodbye! Come back anytime for more AI magic!",
+  },
 ];
 
+/* ============================================================
+   🚀 AI Service Class
+   ============================================================ */
 export class AIService {
   private baseUrl = "https://openrouter.ai/api/v1";
-  private apiKey = process.env.OPENROUTER_API_KEY || ""; // ✅ Secure environment variable
+  private apiKey = process.env.OPENROUTER_API_KEY || "";
   private abortController: AbortController | null = null;
   private isConnected = false;
 
   constructor() {
-    console.log("🚀 PandaNexus AI Service - Quantum Speed Initialized");
-    console.log("📡 API Endpoint:", this.baseUrl);
+    console.log("🚀 PandaNexus AI Service Initialized");
     this.checkConnection();
   }
 
   private async checkConnection(): Promise<void> {
     try {
-      const response = await fetch(`${this.baseUrl}/models`, {
+      const res = await fetch(`${this.baseUrl}/models`, {
         headers: { Authorization: `Bearer ${this.apiKey}` },
       });
-      this.isConnected = response.ok;
+      this.isConnected = res.ok;
       console.log(this.isConnected ? "✅ API Connected" : "❌ API Disconnected");
     } catch {
       this.isConnected = false;
@@ -125,22 +159,20 @@ export class AIService {
   private quantumHash(str: string): string {
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
-      const char = str.charCodeAt(i);
-      hash = ((hash << 7) - hash) + char;
-      hash = hash & hash;
+      hash = (hash << 7) - hash + str.charCodeAt(i);
+      hash |= 0;
     }
     return hash.toString(36);
   }
 
-  private getCacheKey(messages: AIMessage[], service?: string): string {
-    return this.quantumHash(JSON.stringify(messages) + (service || ""));
+  private getCacheKey(messages: AIMessage[], service = ""): string {
+    return this.quantumHash(JSON.stringify(messages) + service);
   }
 
-  private checkInstantResponse(message: string): string | null {
-    const trimmed = message.trim().toLowerCase();
-    for (const { pattern, response } of instantResponses) {
+  private checkInstantResponse(msg: string): string | null {
+    const trimmed = msg.trim().toLowerCase();
+    for (const { pattern, response } of instantResponses)
       if (pattern.test(trimmed)) return response;
-    }
     return null;
   }
 
@@ -152,69 +184,107 @@ export class AIService {
     }
   }
 
-  async sendMessageStream(messages: AIMessage[], service: string = "auto", onChunk: (chunk: AIStreamChunk) => void): Promise<void> {
-    const lastMessage = messages[messages.length - 1];
-    const instant = this.checkInstantResponse(lastMessage.content);
+  /* ============================================================
+     🧬 Main AI Stream Handler
+     ============================================================ */
+  async sendMessageStream(
+    messages: AIMessage[],
+    service = "auto",
+    onChunk: (chunk: AIStreamChunk) => void
+  ): Promise<void> {
+    const last = messages[messages.length - 1];
+    const instant = this.checkInstantResponse(last.content);
+
+    // ⚡ Handle instant replies
     if (instant) {
       const words = instant.split(" ");
       for (let i = 0; i < words.length; i++) {
-        await new Promise(r => setTimeout(r, 8));
-        onChunk({ chunk: words[i] + (i < words.length - 1 ? " " : ""), isFinal: i === words.length - 1, model: "PandaNexus-Quantum" });
+        await new Promise((r) => setTimeout(r, 8));
+        onChunk({
+          chunk: words[i] + (i < words.length - 1 ? " " : ""),
+          isFinal: i === words.length - 1,
+          model: "PandaNexus-Quantum",
+        });
       }
       return;
     }
 
-    const cacheKey = this.getCacheKey(messages, service);
-    const cached = quantumCache.get(cacheKey);
+    const key = this.getCacheKey(messages, service);
+    const cached = quantumCache.get(key);
     if (cached) {
-      console.log("⚡ Quantum cache hit");
+      console.log("⚡ Cache hit");
       const words = cached.content.split(" ");
       for (let i = 0; i < words.length; i++) {
-        await new Promise(r => setTimeout(r, 5));
-        onChunk({ chunk: words[i] + (i < words.length - 1 ? " " : ""), isFinal: i === words.length - 1, model: cached.model || "PandaNexus-Cache" });
+        await new Promise((r) => setTimeout(r, 5));
+        onChunk({
+          chunk: words[i] + (i < words.length - 1 ? " " : ""),
+          isFinal: i === words.length - 1,
+          model: cached.model || "PandaNexus-Cache",
+        });
       }
       return;
     }
 
+    /* ====================== STREAM REQUEST ====================== */
     try {
       this.abortController = new AbortController();
 
-      const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      const res = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${this.apiKey}`,
-          "HTTP-Referer": "https://your-vercel-app.vercel.app/",
+          Authorization: `Bearer ${this.apiKey}`,
           "Content-Type": "application/json",
+          "HTTP-Referer": "https://your-vercel-app.vercel.app/",
         },
         body: JSON.stringify({
-          model: "gpt-4o-mini", // or other OpenRouter-supported model
+          model: "gpt-4o-mini",
           messages,
           stream: true,
         }),
         signal: this.abortController.signal,
       });
 
-      if (!response.ok) throw new Error(`API Error: ${response.status}`);
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No reader available");
+      if (!res.ok) throw new Error(`API Error: ${res.status}`);
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("No response stream reader");
 
       const decoder = new TextDecoder();
+      let buffer = "";
       let full = "";
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value);
-        full += chunk;
-        onChunk({ chunk, isFinal: false, model: "OpenRouter" });
+
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+
+        for (const part of parts) {
+          if (part.startsWith("data:")) {
+            const jsonStr = part.replace(/^data:\s*/, "").trim();
+            if (jsonStr === "[DONE]") continue;
+            try {
+              const data = JSON.parse(jsonStr);
+              const delta = data.choices?.[0]?.delta?.content;
+              if (delta) {
+                full += delta;
+                onChunk({ chunk: delta, isFinal: false, model: data.model });
+              }
+            } catch {
+              // ignore malformed chunks
+            }
+          }
+        }
       }
 
+      // ✅ Stream complete
       onChunk({ chunk: "", isFinal: true, model: "OpenRouter" });
-      quantumCache.set(cacheKey, { content: full, model: "OpenRouter" });
-    } catch (error: any) {
+      quantumCache.set(key, { content: full, model: "OpenRouter" });
+    } catch (err: any) {
       onChunk({
-        chunk: `⚠️ Connection error: ${error.message}`,
+        chunk: `⚠️ Error: ${err.message}`,
         isFinal: true,
-        error: error.message,
+        error: err.message,
       });
     } finally {
       this.abortController = null;
@@ -223,7 +293,7 @@ export class AIService {
 
   clearCache(): void {
     quantumCache.clear();
-    console.log("🧹 Quantum cache cleared");
+    console.log("🧹 Cache cleared");
   }
 
   isApiConnected(): boolean {
