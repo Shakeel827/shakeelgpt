@@ -1,73 +1,89 @@
-# Welcome to your Lovable project
+Project Setup & Development Guide
+Project Overview
 
-## Project info
+This is a modern web application built using a fast and scalable frontend stack.
 
-**URL**: https://lovable.dev/projects/576d3c71-478d-46e6-8db2-d93ba842d424
+Tech Stack
 
-## How can I edit this code?
+Vite
 
-There are several ways of editing your application.
+TypeScript
 
-**Use Lovable**
+React
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/576d3c71-478d-46e6-8db2-d93ba842d424) and start prompting.
+shadcn/ui
 
-Changes made via Lovable will be committed automatically to this repo.
+Tailwind CSS
 
-**Use your preferred IDE**
+Getting Started
+Prerequisites
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+Make sure you have the following installed:
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+Node.js (recommended via nvm)
 
-Follow these steps:
+npm
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
+Installation & Local Development
+# Clone the repository
 git clone <YOUR_GIT_URL>
 
-# Step 2: Navigate to the project directory.
+# Navigate to the project directory
 cd <YOUR_PROJECT_NAME>
 
-# Step 3: Install the necessary dependencies.
-npm i
+# Install dependencies
+npm install
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start the development server
 npm run dev
-```
 
-**Edit a file directly in GitHub**
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+The app will start with hot-reloading enabled for faster development.
 
-**Use GitHub Codespaces**
+Editing the Code
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+You can edit the project using any of the following methods:
 
-## What technologies are used for this project?
+1. Using Your Local IDE
 
-This project is built with:
+Open the project in VS Code or any preferred editor
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+Make changes and push them to the repository
 
-## How can I deploy this project?
+2. Edit Directly on GitHub
 
-Simply open [Lovable](https://lovable.dev/projects/576d3c71-478d-46e6-8db2-d93ba842d424) and click on Share -> Publish.
+Open the file you want to edit
 
-## Can I connect a custom domain to my Lovable project?
+Click the Edit (✏️) button
 
-Yes, you can!
+Commit your changes
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+3. GitHub Codespaces
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+Open the repository on GitHub
+
+Click Code → Codespaces → New codespace
+
+Edit, commit, and push changes
+
+Build for Production
+npm run build
+
+Preview Production Build
+npm run preview
+
+Deployment
+
+You can deploy this project on any platform that supports static frontend deployments, such as:
+
+Vercel
+
+Netlify
+
+Cloudflare Pages
+
+AWS S3 + CloudFront
+
+License
+
+Add your license details here (MIT, Apache 2.0, etc.)
